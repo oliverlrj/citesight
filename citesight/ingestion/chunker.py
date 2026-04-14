@@ -59,19 +59,30 @@ def _split_by_sections(text: str) -> list[tuple[str, str]]:
 def _make_chunks(text: str, paper, section: str, chunk_size: int, overlap: int) -> list[Chunk]:
     words = text.split()
     chunks = []
-    i = 0
     idx = 0
+    # Build word start positions in the original text
+    pos = 0
+    word_positions = []
+    for w in words:
+        start = text.find(w, pos)
+        word_positions.append(start)
+        pos = start + len(w)
+
+    i = 0
     while i < len(words):
         chunk_words = words[i:i + chunk_size]
         chunk_text = " ".join(chunk_words)
         if len(chunk_text.strip()) > 50:
+            char_start = word_positions[i]
+            last_word_idx = min(i + len(chunk_words) - 1, len(word_positions) - 1)
+            char_end = word_positions[last_word_idx] + len(words[last_word_idx])
             chunks.append(Chunk(
                 chunk_id=f"{paper.arxiv_id}_{idx}",
                 paper_id=paper.arxiv_id,
                 text=chunk_text,
                 section=section,
-                char_start=i,
-                char_end=i + len(chunk_words),
+                char_start=char_start,
+                char_end=char_end,
                 paper_title=paper.title,
                 authors=paper.authors,
                 doi=paper.doi,
