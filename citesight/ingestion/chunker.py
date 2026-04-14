@@ -41,8 +41,11 @@ def chunk_paper(paper, chunk_size: int = 400, overlap: int = 80) -> list[Chunk]:
 def _chunk_with_sections(text: str, paper, chunk_size: int, overlap: int) -> list[Chunk]:
     sections = _split_by_sections(text)
     chunks = []
+    global_idx = 0
     for section_name, section_text in sections:
-        chunks.extend(_make_chunks(section_text, paper, section_name, chunk_size, overlap))
+        new_chunks = _make_chunks(section_text, paper, section_name, chunk_size, overlap, start_idx=global_idx)
+        global_idx += len(new_chunks)
+        chunks.extend(new_chunks)
     return chunks if chunks else _make_chunks(text, paper, "Unknown", chunk_size, overlap)
 
 def _split_by_sections(text: str) -> list[tuple[str, str]]:
@@ -56,10 +59,10 @@ def _split_by_sections(text: str) -> list[tuple[str, str]]:
         sections.append((m.group(1).title(), text[start:end]))
     return sections
 
-def _make_chunks(text: str, paper, section: str, chunk_size: int, overlap: int) -> list[Chunk]:
+def _make_chunks(text: str, paper, section: str, chunk_size: int, overlap: int, start_idx: int = 0) -> list[Chunk]:
     words = text.split()
     chunks = []
-    idx = 0
+    idx = start_idx
     # Build word start positions in the original text
     pos = 0
     word_positions = []

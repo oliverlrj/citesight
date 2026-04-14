@@ -47,8 +47,23 @@ class VectorStore:
         return chunks
 
     def paper_exists(self, arxiv_id: str) -> bool:
+        # Check exact match first
         res = self._col.get(where={"paper_id": arxiv_id}, limit=1)
-        return len(res["ids"]) > 0
+        if len(res["ids"]) > 0:
+            return True
+        # Also check bare ID (without version suffix, e.g. "2005.11401" matches "2005.11401v4")
+        bare_id = arxiv_id.split("v")[0] if "v" in arxiv_id else arxiv_id
+        if bare_id != arxiv_id:
+            res = self._col.get(where={"paper_id": bare_id}, limit=1)
+            if len(res["ids"]) > 0:
+                return True
+        # Check if a versioned variant of this bare ID is stored
+        all_meta = self._col.get(include=["metadatas"])
+        for m in all_meta["metadatas"]:
+            stored_bare = m["paper_id"].split("v")[0]
+            if stored_bare == bare_id:
+                return True
+        return False
 
     def list_indexed_papers(self) -> list[str]:
         res = self._col.get(include=["metadatas"])
