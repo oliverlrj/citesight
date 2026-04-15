@@ -1,6 +1,6 @@
 import os
+import google.generativeai as genai
 from dotenv import load_dotenv
-from openai import OpenAI
 from citesight.generation.generator import generate_grounded_answer, GeneratedAnswer, GroundedClaim
 from citesight.retrieval.vector_store import RetrievedChunk
 
@@ -17,9 +17,16 @@ def make_retrieved_chunk() -> RetrievedChunk:
     )
 
 def test_generate_returns_structured_answer():
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+    genai.configure(api_key=os.environ["GEMINI_API_KEY"])
+    model = genai.GenerativeModel(
+        model_name="gemini-2.0-flash",
+        generation_config=genai.GenerationConfig(
+            response_mime_type="application/json",
+            max_output_tokens=2048,
+        ),
+    )
     chunks = [make_retrieved_chunk()]
-    answer = generate_grounded_answer("What is RAG?", chunks, client)
+    answer = generate_grounded_answer("What is RAG?", chunks, model)
     assert isinstance(answer, GeneratedAnswer)
     assert len(answer.claims) >= 1
     assert all(isinstance(c, GroundedClaim) for c in answer.claims)

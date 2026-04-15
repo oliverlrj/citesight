@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from openai import OpenAI
+import google.generativeai as genai
 from citesight.generation.generator import GroundedClaim
 
 @dataclass
@@ -14,25 +14,27 @@ VERIFIER_PROMPT = """You are a skeptical peer reviewer auditing citation accurac
 
 For each claim-quote pair below, determine whether the quoted text actually supports the stated claim.
 
-Respond with ONLY a JSON array of objects:
-[
-  {
-    "verdict": "SUPPORTED",
-    "rationale": "One sentence explaining your verdict."
-  }
-]
+Respond with ONLY a JSON object with a "verdicts" array:
+{
+  "verdicts": [
+    {
+      "verdict": "SUPPORTED",
+      "rationale": "One sentence explaining your verdict."
+    }
+  ]
+}
 
 Verdicts:
 - SUPPORTED: The quote directly and clearly supports the claim.
 - PARTIAL: The quote is related but does not fully support the claim.
 - UNSUPPORTED: The quote does not support the claim or the claim goes beyond what the quote says.
 
-Return ONLY the JSON array, nothing else."""
+Return ONLY the JSON object, nothing else."""
 
 def verify_claims(
     claims: list[GroundedClaim],
     chunks_by_id: dict,
-    client: OpenAI,
+    model: genai.GenerativeModel,
 ) -> list[VerifiedClaim]:
     if not claims:
         return []
@@ -45,27 +47,23 @@ def verify_claims(
             f"Pair {i+1}:\nClaim: {c.claim_text}\nQuote: {c.quoted_chunk}\nFull source: {source_text}"
         )
 
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        max_tokens=1024,
-        messages=[
-            {"role": "system", "content": VERIFIER_PROMPT},
-            {"role": "user", "content": "\n\n".join(pairs)},
-        ],
-        response_format={"type": "json_object"},
-    )
+    response = model.generate_content("\n\n".join(pairs))
+    raw = response.text
 
-    raw = response.choices[0].message.content
     try:
-        # gpt-4o-mini with json_object mode may wrap in an object
         parsed = json.loads(raw)
-        # Handle both {"verdicts": [...]} and direct array (as string)
         if isinstance(parsed, list):
             verdicts = parsed
         elif isinstance(parsed, dict):
-            # find the first list value
-            verdicts = next(v for v in parsed.values() if isinstance(v, list))
-    except (json.JSONDecodeError, StopIteration):
+            verdicts = parsed.get("verdicts") or next(
+                (v for v in parsed.values() if isinstance(v, list)), []
+            )
+        else:
+            verdicts = []
+    except json.JSONDecodeError:
+        verdicts = []
+
+    if not verdicts:
         verdicts = [{"verdict": "UNSUPPORTED", "rationale": "Parse error"}] * len(claims)
 
     results = []

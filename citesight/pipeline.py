@@ -1,6 +1,6 @@
 import time
 from dataclasses import dataclass
-from openai import OpenAI
+import google.generativeai as genai
 from citesight.ingestion.arxiv_fetcher import search_papers, fetch_by_id
 from citesight.ingestion.chunker import chunk_paper
 from citesight.retrieval.embedder import Embedder
@@ -18,8 +18,24 @@ class PipelineResult:
     elapsed_seconds: float
 
 class CiteSightPipeline:
-    def __init__(self, openai_api_key: str, persist_dir: str = "data/chroma_db"):
-        self._client = OpenAI(api_key=openai_api_key)
+    def __init__(self, gemini_api_key: str, persist_dir: str = "data/chroma_db"):
+        genai.configure(api_key=gemini_api_key)
+        self._gen_model = genai.GenerativeModel(
+            model_name="gemini-2.0-flash",
+            system_instruction=None,
+            generation_config=genai.GenerationConfig(
+                response_mime_type="application/json",
+                max_output_tokens=2048,
+            ),
+        )
+        self._ver_model = genai.GenerativeModel(
+            model_name="gemini-2.0-flash",
+            system_instruction=None,
+            generation_config=genai.GenerationConfig(
+                response_mime_type="application/json",
+                max_output_tokens=1024,
+            ),
+        )
         self._embedder = Embedder()
         self._store = VectorStore(persist_dir=persist_dir)
 
@@ -42,9 +58,9 @@ class CiteSightPipeline:
         query_emb = self._embedder.embed_query(query)
         chunks = self._store.retrieve(query_emb, n_results=n_chunks)
 
-        answer = generate_grounded_answer(query, chunks, self._client)
+        answer = generate_grounded_answer(query, chunks, self._gen_model)
         chunks_by_id = {c.chunk_id: c for c in chunks}
-        verified = verify_claims(answer.claims, chunks_by_id, self._client)
+        verified = verify_claims(answer.claims, chunks_by_id, self._ver_model)
 
         scores = {
             vc.claim.chunk_id: compute_confidence(vc.claim, chunks_by_id[vc.claim.chunk_id])

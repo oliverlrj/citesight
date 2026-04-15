@@ -1,7 +1,6 @@
 import json
-import re
 from dataclasses import dataclass
-from openai import OpenAI
+import google.generativeai as genai
 from citesight.retrieval.vector_store import RetrievedChunk
 
 @dataclass
@@ -48,25 +47,15 @@ Rules:
 def generate_grounded_answer(
     query: str,
     retrieved_chunks: list[RetrievedChunk],
-    client: OpenAI,
+    model: genai.GenerativeModel,
     max_retries: int = 2,
 ) -> GeneratedAnswer:
     context = _format_context(retrieved_chunks)
-    user_message = f"Query: {query}\n\nSource Passages:\n{context}"
-
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": user_message},
-    ]
+    prompt = f"Query: {query}\n\nSource Passages:\n{context}"
 
     for attempt in range(max_retries + 1):
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            max_tokens=2048,
-            messages=messages,
-            response_format={"type": "json_object"},
-        )
-        raw = response.choices[0].message.content
+        response = model.generate_content(prompt)
+        raw = response.text
         try:
             data = json.loads(raw)
             return GeneratedAnswer(
@@ -75,8 +64,11 @@ def generate_grounded_answer(
             )
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             if attempt < max_retries:
-                messages.append({"role": "assistant", "content": raw})
-                messages.append({"role": "user", "content": f"Your response was not valid. Error: {e}. Return ONLY valid JSON matching the schema."})
+                prompt = (
+                    f"Your previous response was not valid JSON. Error: {e}\n"
+                    f"Original response: {raw}\n\n"
+                    f"Return ONLY valid JSON matching the schema."
+                )
             else:
                 return GeneratedAnswer(summary="Failed to parse response.", claims=[])
 

@@ -11,8 +11,8 @@ st.caption("Grounded answers with verified citations. Every claim traced to its 
 
 @st.cache_resource
 def get_pipeline() -> CiteSightPipeline:
-    api_key = os.environ.get("OPENAI_API_KEY", "")
-    return CiteSightPipeline(openai_api_key=api_key)
+    api_key = os.environ.get("GEMINI_API_KEY", "")
+    return CiteSightPipeline(gemini_api_key=api_key)
 
 pipeline = get_pipeline()
 

@@ -1,6 +1,6 @@
 import os
+import google.generativeai as genai
 from dotenv import load_dotenv
-from openai import OpenAI
 from citesight.generation.generator import GroundedClaim
 from citesight.generation.verifier import verify_claims, VerifiedClaim
 from citesight.ingestion.chunker import Chunk
@@ -26,15 +26,25 @@ def make_chunks_by_id() -> dict:
     )
     return {"paper1_0": c}
 
+def _make_model():
+    genai.configure(api_key=os.environ["GEMINI_API_KEY"])
+    return genai.GenerativeModel(
+        model_name="gemini-2.0-flash",
+        generation_config=genai.GenerationConfig(
+            response_mime_type="application/json",
+            max_output_tokens=1024,
+        ),
+    )
+
 def test_verify_claim():
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    results = verify_claims([make_claim()], make_chunks_by_id(), client)
+    model = _make_model()
+    results = verify_claims([make_claim()], make_chunks_by_id(), model)
     assert len(results) == 1
     assert isinstance(results[0], VerifiedClaim)
     assert results[0].verdict in ("SUPPORTED", "PARTIAL", "UNSUPPORTED")
     assert results[0].rationale != ""
 
 def test_verify_empty_claims():
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    results = verify_claims([], {}, client)
+    model = _make_model()
+    results = verify_claims([], {}, model)
     assert results == []
