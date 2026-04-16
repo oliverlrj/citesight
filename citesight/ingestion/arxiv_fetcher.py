@@ -16,7 +16,12 @@ class PaperMeta:
 
 def search_papers(query: str, max_results: int = 5) -> list[PaperMeta]:
     client = arxiv.Client()
-    search = arxiv.Search(query=query, max_results=max_results,
+    # Wrap bare queries in title+abstract search for better precision
+    if not any(op in query for op in ["ti:", "abs:", "au:", "AND", "OR"]):
+        formatted = " AND ".join(f'(ti:"{w}" OR abs:"{w}")' for w in query.split())
+    else:
+        formatted = query
+    search = arxiv.Search(query=formatted, max_results=max_results,
                           sort_by=arxiv.SortCriterion.Relevance)
     results = []
     for paper in client.results(search):
