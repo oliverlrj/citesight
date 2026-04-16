@@ -51,9 +51,25 @@ query = st.text_input(
     placeholder="e.g. How does RAG reduce hallucination in language models?"
 )
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_answer(query: str):
+    return pipeline.answer(query)
+
 if st.button("Ask CiteSight", type="primary") and query:
-    with st.spinner("Retrieving, generating, and verifying citations..."):
-        result = pipeline.answer(query)
+    try:
+        with st.spinner("Retrieving, generating, and verifying citations..."):
+            result = cached_answer(query)
+    except Exception as e:
+        msg = str(e)
+        if "429" in msg or "ResourceExhausted" in msg or "quota" in msg.lower():
+            st.error(
+                "Gemini API daily quota exhausted. "
+                "The free tier resets at midnight Pacific time. "
+                "Try again tomorrow or add billing to your Google AI project."
+            )
+        else:
+            st.error(f"Error: {e}")
+        st.stop()
 
     st.subheader("Summary")
     st.write(result.summary)

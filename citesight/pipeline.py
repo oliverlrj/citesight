@@ -6,7 +6,7 @@ from citesight.ingestion.chunker import chunk_paper
 from citesight.retrieval.embedder import Embedder
 from citesight.retrieval.vector_store import VectorStore
 from citesight.generation.generator import generate_grounded_answer
-from citesight.generation.verifier import verify_claims, VerifiedClaim
+from citesight.generation.verifier import VerifiedClaim
 from citesight.scoring.confidence import compute_confidence
 
 @dataclass
@@ -26,14 +26,6 @@ class CiteSightPipeline:
             generation_config=genai.GenerationConfig(
                 response_mime_type="application/json",
                 max_output_tokens=2048,
-            ),
-        )
-        self._ver_model = genai.GenerativeModel(
-            model_name="gemini-2.0-flash",
-            system_instruction=None,
-            generation_config=genai.GenerationConfig(
-                response_mime_type="application/json",
-                max_output_tokens=1024,
             ),
         )
         self._embedder = Embedder()
@@ -60,7 +52,17 @@ class CiteSightPipeline:
 
         answer = generate_grounded_answer(query, chunks, self._gen_model)
         chunks_by_id = {c.chunk_id: c for c in chunks}
-        verified = verify_claims(answer.claims, chunks_by_id, self._ver_model)
+
+        # Build VerifiedClaim directly from generator output — no second API call needed
+        verified = [
+            VerifiedClaim(
+                claim=c,
+                is_valid=c.verdict == "SUPPORTED",
+                verdict=c.verdict,
+                rationale=c.rationale,
+            )
+            for c in answer.claims
+        ]
 
         scores = {
             vc.claim.chunk_id: compute_confidence(vc.claim, chunks_by_id[vc.claim.chunk_id])

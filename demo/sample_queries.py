@@ -21,7 +21,7 @@ QUERIES = [
 
 def run_demo():
     pipeline = CiteSightPipeline(
-        openai_api_key=os.environ["OPENAI_API_KEY"]
+        gemini_api_key=os.environ["GEMINI_API_KEY"]
     )
     print("=== Indexing papers ===")
     for pid in PAPERS:
