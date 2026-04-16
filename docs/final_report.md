@@ -6,6 +6,8 @@
 **Author:** Oliver Lin Ruijun 
 **Matriculation ID:** U2330616J
 
+**GitHub Repository:** https://github.com/oliverlrj/citesight
+
 ---
 
 ## Table of Contents
