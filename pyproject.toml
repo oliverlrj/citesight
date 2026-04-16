@@ -10,11 +10,19 @@ dependencies = [
     "google-generativeai>=0.8.6",
     "pdfplumber>=0.11.9",
     "python-dotenv>=1.2.2",
+    "python-pptx>=1.0.2",
     "sentence-transformers>=5.4.1",
     "streamlit>=1.56.0",
+    "watchdog>=6.0.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.0.3",
 ]
+
+[tool.setuptools.packages.find]
+include = ["citesight*"]
+
+[tool.uv]
+package = true
