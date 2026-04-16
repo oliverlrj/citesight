@@ -1,5 +1,7 @@
 # CiteSight — Generative Information Retrieval for Science
 
+[![GitHub](https://img.shields.io/badge/GitHub-oliverlrj%2Fcitesight-blue?logo=github)](https://github.com/oliverlrj/citesight)
+
 A RAG-based scientific paper retrieval SaaS that generates citation-grounded answers with adversarial verification, addressing the provenance problem in AI research tools.
 
 ## Architecture
